@@ -1,0 +1,212 @@
+table shipment_features
+
+	measure 'Total Shipments' = COUNTROWS ( shipment_features )
+		formatString: #,0
+		displayFolder: 01 Volume & Risk
+
+	measure 'Late Shipments' = CALCULATE ( COUNTROWS ( shipment_features ), shipment_features[is_late] )
+		formatString: #,0
+		displayFolder: 01 Volume & Risk
+
+	measure 'Late Rate' = DIVIDE ( [Late Shipments], [Total Shipments] )
+		formatString: 0.0%
+		displayFolder: 01 Volume & Risk
+
+	measure 'On-Time Rate' = IF ( ISBLANK ( [Total Shipments] ), BLANK (), 1 - [Late Rate] )
+		formatString: 0.0%
+		displayFolder: 01 Volume & Risk
+
+	measure 'Degenerate Promise Shipments' = CALCULATE ( COUNTROWS ( shipment_features ), shipment_features[has_degenerate_promise] )
+		formatString: #,0
+		displayFolder: 01 Volume & Risk
+
+	measure 'Degenerate Promise Rate' = DIVIDE ( [Degenerate Promise Shipments], [Total Shipments] )
+		formatString: 0.0%
+		displayFolder: 01 Volume & Risk
+
+	measure 'Late Rate (Excl. Degenerate Promise)' = CALCULATE ( [Late Rate], shipment_features[has_degenerate_promise] = FALSE )
+		formatString: 0.0%
+		displayFolder: 01 Volume & Risk
+
+	measure 'Avg Promised Transit Hours' = AVERAGE ( shipment_features[promised_transit_h] )
+		formatString: #,0.0
+		displayFolder: 01 Volume & Risk
+
+	measure 'Total Parcels' = SUM ( shipment_features[parcel_count] )
+		formatString: #,0
+		displayFolder: 01 Volume & Risk
+
+	measure 'Total Weight (kg)' = SUM ( shipment_features[weight_kg] )
+		formatString: #,0
+		displayFolder: 01 Volume & Risk
+
+	measure 'Avg Distance (km)' = AVERAGE ( shipment_features[distance_km] )
+		formatString: #,0.0
+		displayFolder: 01 Volume & Risk
+
+	measure 'Origin-Hub Shipments' = CALCULATE ( COUNTROWS ( shipment_features ), shipment_features[origin_is_hub] )
+		formatString: #,0
+		displayFolder: 01 Volume & Risk
+
+	measure 'Origin-Hub Share' = DIVIDE ( [Origin-Hub Shipments], [Total Shipments] )
+		formatString: 0.0%
+		displayFolder: 01 Volume & Risk
+
+	column shipment_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: shipment_id
+
+	column route_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: route_id
+
+	column vehicle_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: vehicle_id
+
+	column driver_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: driver_id
+
+	column depot_origin
+		dataType: string
+		summarizeBy: none
+		sourceColumn: depot_origin
+
+	column depot_destination
+		dataType: string
+		summarizeBy: none
+		sourceColumn: depot_destination
+
+	column service_level
+		dataType: string
+		summarizeBy: none
+		sourceColumn: service_level
+
+	column weight_kg
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: weight_kg
+
+	column parcel_count
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: parcel_count
+
+	column promised_transit_h
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: promised_transit_h
+
+	column has_degenerate_promise
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: has_degenerate_promise
+
+	column pickup_date
+		dataType: dateTime
+		formatString: Short Date
+		summarizeBy: none
+		sourceColumn: pickup_date
+
+	column pickup_hour
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: pickup_hour
+
+	column pickup_dow
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: pickup_dow
+
+	column is_weekend
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+	column is_public_holiday
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_public_holiday
+
+	column distance_km
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: distance_km
+
+	column planned_duration_min
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: planned_duration_min
+
+	column road_class
+		dataType: string
+		summarizeBy: none
+		sourceColumn: road_class
+
+	column n_waypoints
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_waypoints
+
+	column planned_avg_speed_kmh
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: planned_avg_speed_kmh
+
+	column origin_is_hub
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: origin_is_hub
+
+	column origin_capacity_parcels_per_day
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: origin_capacity_parcels_per_day
+
+	column vehicle_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: vehicle_type
+
+	column vehicle_capacity_parcels
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: vehicle_capacity_parcels
+
+	column vehicle_model_year
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: vehicle_model_year
+
+	column driver_tenure_days
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: driver_tenure_days
+
+	column n_scans
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_scans
+
+	column max_arrival_lag_s
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: max_arrival_lag_s
+
+	column is_late
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_late
+
+	partition shipment_features = entity
+		mode: directLake
+		source
+			entityName: shipment_features
+			schemaName: gold
+			expressionSource: 'DirectLake - LH_VeloTrack'
+

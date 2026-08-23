@@ -1,0 +1,82 @@
+table depot_throughput
+
+	measure 'Total Depot Scans' = SUM ( depot_throughput[n_scans] )
+		formatString: #,0
+		displayFolder: 03 Depots
+
+	measure 'Avg Depot Utilisation' = AVERAGE ( depot_throughput[utilisation_frac] )
+		formatString: #,0.0
+		displayFolder: 03 Depots
+
+	measure 'Depot Late-Scan Rate' = DIVIDE ( SUM ( depot_throughput[n_scans_arriving_late] ), SUM ( depot_throughput[n_scans] ) )
+		formatString: 0.0%
+		displayFolder: 03 Depots
+
+	column depot_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: depot_id
+
+	column depot_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: depot_name
+
+	column is_hub
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_hub
+
+	column capacity_parcels_per_day
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: capacity_parcels_per_day
+
+	column n_scans
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_scans
+
+	column n_distinct_shipments
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_distinct_shipments
+
+	column n_depot_in
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_depot_in
+
+	column n_depot_out
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_depot_out
+
+	column n_pickup
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_pickup
+
+	column n_scans_arriving_late
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_scans_arriving_late
+
+	column utilisation_frac
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: utilisation_frac
+
+	column scan_date
+		dataType: dateTime
+		formatString: Short Date
+		summarizeBy: none
+		sourceColumn: scan_date
+
+	partition depot_throughput = entity
+		mode: directLake
+		source
+			entityName: depot_throughput
+			schemaName: gold
+			expressionSource: 'DirectLake - LH_VeloTrack'
+

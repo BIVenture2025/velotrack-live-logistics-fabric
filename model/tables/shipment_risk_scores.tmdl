@@ -1,0 +1,80 @@
+table shipment_risk_scores
+
+	measure 'Scored Shipments' = COUNTROWS ( shipment_risk_scores )
+		formatString: #,0
+		displayFolder: 04 Risk
+
+	measure 'High-Risk Shipments' = CALCULATE ( COUNTROWS ( shipment_risk_scores ), shipment_risk_scores[risk_band] = "High" )
+		formatString: #,0
+		displayFolder: 04 Risk
+
+	measure 'High-Risk Rate' = DIVIDE ( [High-Risk Shipments], [Scored Shipments] )
+		formatString: 0.0%
+		displayFolder: 04 Risk
+
+	measure 'Medium-Risk Shipments' = CALCULATE ( COUNTROWS ( shipment_risk_scores ), shipment_risk_scores[risk_band] = "Medium" )
+		formatString: #,0
+		displayFolder: 04 Risk
+
+	measure 'Low-Risk Shipments' = CALCULATE ( COUNTROWS ( shipment_risk_scores ), shipment_risk_scores[risk_band] = "Low" )
+		formatString: #,0
+		displayFolder: 04 Risk
+
+	measure 'Avg Risk Score' = AVERAGE ( shipment_risk_scores[risk_score] )
+		formatString: 0.000
+		displayFolder: 04 Risk
+
+	measure 'Late Rate (Scored)' = DIVIDE ( CALCULATE ( COUNTROWS ( shipment_risk_scores ), shipment_risk_scores[is_late] ), [Scored Shipments] )
+		formatString: 0.0%
+		displayFolder: 04 Risk
+
+	measure 'High-Risk Late Rate' = CALCULATE ( [Late Rate (Scored)], shipment_risk_scores[risk_band] = "High" )
+		formatString: 0.0%
+		displayFolder: 04 Risk
+
+	measure 'Low-Risk Late Rate' = CALCULATE ( [Late Rate (Scored)], shipment_risk_scores[risk_band] = "Low" )
+		formatString: 0.0%
+		displayFolder: 04 Risk
+
+	column shipment_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: shipment_id
+
+	column has_degenerate_promise
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: has_degenerate_promise
+
+	column is_late
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_late
+
+	column risk_score
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: risk_score
+
+	column risk_band
+		dataType: string
+		summarizeBy: none
+		sourceColumn: risk_band
+
+	column scored_at
+		dataType: string
+		summarizeBy: none
+		sourceColumn: scored_at
+
+	column mlflow_run_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: mlflow_run_id
+
+	partition shipment_risk_scores = entity
+		mode: directLake
+		source
+			entityName: shipment_risk_scores
+			schemaName: gold
+			expressionSource: 'DirectLake - LH_VeloTrack'
+

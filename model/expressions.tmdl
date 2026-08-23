@@ -1,0 +1,13 @@
+expression 'DirectLake - LH_VeloTrack' =
+		let
+		    Source = AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/<YOUR_WORKSPACE_ID>/<YOUR_LAKEHOUSE_ID>", [HierarchicalNavigation=true])
+		    // Redacted for publication (scrub_check.py BLOCK: onelake_endpoint) — this is a live
+		    // OneLake storage endpoint, and the rule that redacts it is unconditional, unlike the
+		    // bare workspace/capacity/item GUIDs elsewhere in this repository, which are trial-scoped
+		    // and kept per docs/OUTCOME_CONTRACT.md's own GUID census (see scrub_allowlist.txt).
+		    // Replace both placeholders with your own workspace and lakehouse ids — see model/MODEL_NOTES.md.
+		in
+		    Source
+
+	annotation PBI_IncludeFutureArtifacts = False
+

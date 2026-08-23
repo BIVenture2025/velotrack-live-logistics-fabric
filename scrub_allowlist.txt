@@ -1,0 +1,26 @@
+# scrub_check.py allowlist -- Project 26
+#
+# DELIBERATELY SHORT. A finding that does not apply gets a NAMED CLASS that is counted and
+# printed (TEMPLATE), never an allowlist entry that makes it vanish. This file exists for the
+# one case that is neither: a contact address published on purpose.
+#
+# scrub_check.py run 2026-08-23 against 07_Published_GitHub: 1 real BLOCK (a live OneLake storage
+# endpoint in model/expressions.tmdl), fixed by redaction in the file itself, not allowlisted --
+# an endpoint is redacted unconditionally, per the tool's own standing rule. See the comment left
+# in expressions.tmdl at the redaction site.
+#
+# GUID policy (Skill 9 SS0 census, decided once, applied to every WARN-severity guid finding in
+# this repository): redact a GUID that names something outliving the trial; keep one that names an
+# event inside it. Every GUID this scan found is trial-scoped -- a workspace id, a capacity id, a
+# lakehouse id, an ML experiment/model id, all torn down when the ~20-day trial capacity expires
+# (~2026-09-09) -- or is the published report's own item id, which is exactly the kind of
+# in-trial-event GUID the census keeps: it is cited in docs/POST_MORTEM.md as the mechanically
+# verified proof the report is live, and redacting it would weaken that citation for no security
+# gain (the workspace it points at will not exist in three weeks). Two GUIDs in
+# notebooks/GENERATOR_SPEC.md SS13e are the actual before/after values from a documented
+# deployment-corruption defect -- illustrative evidence of the defect, not a live credential.
+# None of the 18 GUID instances scrub_check.py reports are allowlisted below: they are WARN, not
+# BLOCK, and reported for confirmation rather than suppressed, per the tool's own severity design.
+
+# the sign-off in README.md, published intentionally
+waisonyeong@gmail.com

@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project 26 — Fabric E2E Live Logistics &amp; Fleet Telemetry</title>
+<style>
+  :root{
+    --bg:#0e1420; --panel:#161d2b; --panel2:#1c2534; --line:#2a3547;
+    --ink:#e8edf5; --ink2:#9aa8bd; --ink3:#6b7a91;
+    --new:#2dd4bf; --keep:#5b8def; --risk:#f5a524; --stop:#f2555a;
+    --r:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;}
+  .wrap{max-width:1240px;margin:0 auto;padding:34px 22px 70px}
+  header h1{font-size:27px;margin:0 0 6px;letter-spacing:-.4px}
+  header .sub{color:var(--ink2);font-size:14.5px;margin:0 0 4px}
+  header .meta{color:var(--ink3);font-size:12.5px;font-variant-numeric:tabular-nums}
+  .pitch{margin:22px 0 26px;padding:16px 18px;background:var(--panel);
+         border:1px solid var(--line);border-left:3px solid var(--new);border-radius:var(--r);
+         color:var(--ink);font-size:15px}
+  .pitch b{color:var(--new);font-weight:600}
+
+  nav{display:flex;gap:6px;margin:0 0 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  nav button{background:none;border:0;color:var(--ink3);font:inherit;font-size:14px;
+             padding:10px 15px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  nav button:hover{color:var(--ink2)}
+  nav button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--new)}
+  section[hidden]{display:none}
+
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 18px;font-size:12.5px;color:var(--ink2)}
+  .legend span{display:flex;align-items:center;gap:7px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+  .layer{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+         padding:14px 16px;margin:0 0 10px}
+  .layer > h3{margin:0 0 3px;font-size:13px;letter-spacing:.9px;text-transform:uppercase;
+         color:var(--ink2);font-weight:600}
+  .layer > p.note{margin:0 0 12px;font-size:13px;color:var(--ink3)}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .card{flex:1 1 190px;background:var(--panel2);border:1px solid var(--line);
+        border-radius:8px;padding:11px 13px;position:relative;min-width:180px}
+  .card.new{border-color:rgba(45,212,191,.45)}
+  .card.new::after{content:"NEW";position:absolute;top:9px;right:10px;font-size:9.5px;
+        letter-spacing:.7px;color:var(--new);font-weight:700}
+  .card.risk{border-color:rgba(245,165,36,.45)}
+  .card.risk::after{content:"AT RISK";position:absolute;top:9px;right:10px;font-size:9.5px;
+        letter-spacing:.7px;color:var(--risk);font-weight:700}
+  .card.killed{border-color:rgba(242,85,90,.45);opacity:.72}
+  .card.killed::after{content:"KILLED";position:absolute;top:9px;right:10px;font-size:9.5px;
+        letter-spacing:.7px;color:var(--stop);font-weight:700}
+  .card.killed h4{text-decoration:line-through;text-decoration-color:var(--stop)}
+  /* overflow-wrap is load-bearing: a long single-word heading (an API name) otherwise
+     collides with the absolutely-positioned badge. Caught by render check, P25 2026-08-17. */
+  .card h4{margin:0 0 4px;font-size:14px;font-weight:600;padding-right:56px;overflow-wrap:anywhere}
+  .card p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.45}
+  .card code{font-size:11.5px;color:var(--ink3);background:rgba(255,255,255,.04);
+        padding:1px 4px;border-radius:3px}
+  .arrow{text-align:center;color:var(--ink3);font-size:17px;line-height:1;margin:2px 0 8px;
+        letter-spacing:2px}
+  .loop{background:linear-gradient(90deg,rgba(45,212,191,.10),rgba(45,212,191,.02));
+        border:1px dashed rgba(45,212,191,.45);border-radius:var(--r);padding:12px 16px;
+        margin:10px 0 12px;font-size:13.5px;color:var(--ink)}
+  .loop b{color:var(--new)}
+  .stopbox{background:linear-gradient(90deg,rgba(242,85,90,.10),rgba(242,85,90,.02));
+        border:1px dashed rgba(242,85,90,.45);border-radius:var(--r);padding:12px 16px;
+        margin:10px 0 18px;font-size:13.5px;color:var(--ink)}
+  .stopbox b{color:var(--stop)}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:0 0 20px}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--ink2);font-size:11.5px;text-transform:uppercase;letter-spacing:.7px;font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.hi td{background:rgba(45,212,191,.07)}
+  tr.dead td{background:rgba(242,85,90,.07)}
+  .tag{display:inline-block;font-size:10.5px;letter-spacing:.5px;font-weight:700;
+       padding:2px 7px;border-radius:20px;white-space:nowrap}
+  .t-new{background:rgba(45,212,191,.14);color:var(--new)}
+  .t-keep{background:rgba(91,141,239,.14);color:var(--keep)}
+  .t-risk{background:rgba(245,165,36,.14);color:var(--risk)}
+  .t-stop{background:rgba(242,85,90,.14);color:var(--stop)}
+
+  h2.sec{font-size:17px;margin:26px 0 10px;font-weight:600}
+  h2.sec:first-child{margin-top:4px}
+  p.lead{color:var(--ink2);font-size:14px;margin:0 0 16px;max-width:78ch}
+  .caveat{border-left:3px solid var(--risk);background:rgba(245,165,36,.06);
+          padding:11px 14px;border-radius:6px;margin:0 0 20px;font-size:13.5px;color:var(--ink2)}
+  .caveat b{color:var(--risk)}
+
+  .kpis{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 22px}
+  .kpi{flex:1 1 150px;background:var(--panel);border:1px solid var(--line);
+       border-radius:var(--r);padding:13px 15px;min-width:145px}
+  .kpi .v{font-size:23px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+  .kpi .l{font-size:11.5px;color:var(--ink3);margin-top:3px;line-height:1.35}
+  .kpi.accent .v{color:var(--new)}
+  .kpi.stop .v{color:var(--stop)}
+
+  .phases{position:relative;padding-left:26px}
+  .phases::before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;
+       background:var(--line)}
+  .ph{position:relative;margin:0 0 14px;background:var(--panel);border:1px solid var(--line);
+      border-radius:var(--r);padding:12px 15px}
+  .ph::before{content:"";position:absolute;left:-24px;top:19px;width:11px;height:11px;
+      border-radius:50%;background:var(--panel);border:2px solid var(--line)}
+  .ph.now::before{background:var(--new);border-color:var(--new)}
+  .ph.now{border-color:rgba(45,212,191,.45)}
+  .ph.done{border-color:rgba(45,212,191,.28)}
+  .ph.done::before{background:var(--new);border-color:var(--new)}
+  .ph .hd{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+  .ph h4{margin:0;font-size:14.5px;font-weight:600}
+  .ph .sess{font-size:11.5px;color:var(--ink3);white-space:nowrap}
+  .ph p{margin:5px 0 0;font-size:13px;color:var(--ink2)}
+  .ph .status{margin:5px 0 0;font-size:12.5px;color:var(--ink2)}
+  .ph .status .chk{color:var(--new);font-weight:700;margin-right:4px}
+  .ph .gate{margin-top:7px;font-size:12.5px;color:var(--ink3);border-top:1px solid var(--line);
+      padding-top:7px}
+  .ph .gate b{color:var(--ink2);font-weight:600}
+  .ph .cap{font-size:10.5px;letter-spacing:.5px;font-weight:700;padding:2px 7px;border-radius:20px;
+      background:rgba(245,165,36,.14);color:var(--risk);white-space:nowrap;margin-left:8px}
+  .ph .cap.free{background:rgba(91,141,239,.14);color:var(--keep)}
+  p.meta.status-now{color:var(--new);margin-top:4px;font-weight:500}
+
+  footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);
+         color:var(--ink3);font-size:12px}
+  @media(max-width:640px){ .card{flex:1 1 100%} .kpi{flex:1 1 45%} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Project 26 — Fabric E2E Live Logistics &amp; Fleet Telemetry</h1>
+  <p class="sub">VeloTrack Logistics (fictional) · regional parcel network · <b>Phase 2 closed and confirmed on the tenant</b> — the generator is calibrated, Bronze reconciles, and the declarative layer is next</p>
+  <p class="meta">Type D platform build · contract <b>Rev 2</b>, 2026-08-20 · trial capacity <b>19 days left</b>, banner read <b>2026-08-21</b> by the user → expiry <b>2026-09-09</b> — the first <em>corroborated</em> reading (Session 1 read 20 days on 2026-08-20; the two decrement consistently), still banner-only, because <code>list_capacities</code> returns no expiry field · 6 sessions planned, 7 is the hard stop · <b>Sessions 1–3 complete, Session 4 running</b> · regenerated 2026-08-21 in Session 4</p>
+  <p class="meta status-now">Phase 2 of 6 CLOSED · <b>plan-versus-built: 4 of 10 non-negotiable components exist</b>, counted against an unfiltered item list of <b>11 items</b> in <code>VeloTrack-Dev</code> <code>e6b6cf3d…</code> on 2026-08-21. Built: <code>VL_VeloTrack</code> (deployed first, so no environment value is typed into an item), <code>LH_VeloTrack</code> (schema-enabled, plus its auto-provisioned SQL endpoint), <code>ES_VeloTrack</code>, and <b>Git integration</b> on <code>BIVenture2025/velotrack-fabric-estate</code> <code>p26/dev</code> <code>/fabric</code>. Not yet built: the MLV layer, ML scoring, the Direct Lake model, the ontology, the OperationsAgent, the report. <b>All 7 availability gates are resolved and no component was lost</b> — Data Agent was killed on <code>UnsupportedCapacitySKU</code> at zero build cost and OperationsAgent substitutes. <b>The generator is the work of Sessions 2 and 3, and it is now calibrated against its own grading contract.</b> Episode attribution moved <b>9.7% → 72.5%</b> of late shipments against a 65–75% target, with <code>late_rate</code> <b>0.0960</b> inside the 8–12% band — selected from a 54-configuration sweep on written tie-breaks, after a negative control reproduced the old numbers exactly. Two findings came out of that recalibration and both are larger than the ratio that exposed them: <b>the one lever §3 permits (episode intensity) is inert on its own</b>, and <b>65% of the estate — every <code>two_day</code> and <code>economy</code> shipment — could not be late by any cause</b>, which would have quietly poisoned Phase 4's grading by teaching a model <code>service_level</code> before congestion. <b>Phase 2 is confirmed on Fabric, not only in a sandbox:</b> a <code>smoke</code> run on the tenant reproduced all 21 <code>run_report</code> figures <em>to the row</em> across pandas 2.1.4 (Fabric) and 3.0.2 (sandbox). Bronze holds that smoke estate — <b>coherent, and deliberately small</b>. <b>Two claims on this page are still unproven and are labelled everywhere they appear.</b> “The estate deploys in one command” has never been executed: <code>az login</code>, <code>fab</code> and <code>deploy_items.py</code> are <b>absent, not blocked</b> — the device shell is a sandboxed VM with the project folder mounted and <b>no network egress</b>, and the cloud container cannot reach Microsoft endpoints either, so every deployment so far has gone through Fabric Core MCP. And <code>ES_VeloTrack</code> <b>has never carried a live event</b>: Cell 7 posted one event per network round-trip, ~2.6–5.3 h at dev scale, which is why it was never run. <b>Session 4 batched it</b> — ~325,000 round-trips become ~70 — and the batching logic is covered by nine offline checks against a fake producer, but the <em>throughput</em> question the contract actually asks still needs one tenant run.</p>
+</header>
+
+<div class="pitch">A parcel-logistics operator watches its fleet live. GPS pings and depot scan events stream through an Eventstream into OneLake; declarative <b>Materialized Lake Views</b> turn the raw feed into shipment-status and route-performance tables with no hand-orchestrated Spark ETL; an ML model scores every active shipment's late-delivery risk; a Direct Lake model and a four-page report show the network live; and an ontology plus a Data Agent on top mean an ops manager can <em>ask</em> "where is order X, and which routes are slipping today?" and get a grounded answer. <b>The whole estate deploys from a Git-integrated folder of item definitions in one command</b> — that last sentence is the pitch this time: the estate is its own CI/CD demo.</div>
+
+<nav role="tablist">
+  <button role="tab" aria-selected="true" data-t="arch">Architecture</button>
+  <button role="tab" aria-selected="false" data-t="comp">Components</button>
+  <button role="tab" aria-selected="false" data-t="gates">Gates</button>
+  <button role="tab" aria-selected="false" data-t="num">The numbers</button>
+  <button role="tab" aria-selected="false" data-t="ph">Phases</button>
+  <button role="tab" aria-selected="false" data-t="vs">vs P23–P25</button>
+</nav>
+
+<!-- ARCHITECTURE -->
+<section id="arch">
+<div class="legend"><span><i class="dot" style="background:var(--new)"></i> New to the engine — never built in P23/P24/P25</span><span><i class="dot" style="background:var(--keep)"></i> Proven type, carried forward</span><span><i class="dot" style="background:var(--risk)"></i> Was behind a gate — now cleared</span><span><i class="dot" style="background:var(--stop)"></i> Killed by a gate</span></div>
+<div class="caveat"><b>Basis: two of these boxes exist; every type behind the rest is now gated.</b> <code>LH_VeloTrack</code> and the Variable Library behind the deploy loop were created on 2026-08-20 and read back. Every other box is a target from <code>OUTCOME_CONTRACT.md</code> §1 and §3. <b>All seven component types have now been probed on the live tenant, and the Materialized Lake View boxes are no longer at risk</b> — an unconstrained MLV created, listed and returned rows on 2026-08-20. <b>One box is <span style="color:var(--stop)">KILLED</span></b>: Data Agent, refused on capacity SKU, with its replacement drawn beside it. <b>No component was lost.</b></div>
+<div class="layer">
+  <h3>Producers — the data does not exist until it is generated</h3>
+  <p class="note">There is no supplied source file. Like P25 and unlike P23/P24, this project generates from zero: the generator <em>is</em> the specification, and it must survive a rebuild from empty on a fixed seed.</p>
+  <div class="row">
+    <div class="card new"><h4>Fleet telemetry generator</h4><p>~120 vehicles emitting GPS pings on ~15 routes across ~8 depots. Fixed seed, versioned in the repo. <code>≤ 2 notebooks</code> total for the whole project — the P25 anti-drift cap, held.</p></div>
+    <div class="card new"><h4>Depot scan events</h4><p>~25k shipments over a 30-day window. Scan events at pickup, depot in/out and delivery — multiplexed onto the same stream as the pings.</p></div>
+    <div class="card new"><h4>Injected truth</h4><p>Late-delivery episodes with <em>known</em> causes: route congestion windows and depot backlog days. <b>Thresholds and features must not be tuned to the injection</b> (P25 rule, held).</p></div>
+    <div class="card new"><h4>Dirty-data layer</h4><p>Duplicate scan events and out-of-order GPS pings, deliberately. This is what makes the dedupe and ordering logic in the view layer real work rather than decoration.</p></div></div>
+</div>
+<div class="arrow">▼</div>
+<div class="layer">
+  <h3>Ingest — one stream, two event shapes</h3>
+  <p class="note">The Eventstream is the gap P25 left open: its two mandatory Eventstreams were never built and the project closed 10 of 11 components. P26 closes that gap first, and the type is already probed.</p>
+  <div class="row">
+    <div class="card new"><h4>Eventstream ×1</h4><p>GPS pings + scan events, multiplexed. Backfill for history plus a live replay so the estate is genuinely streaming. A second stream (job/depot events) is the first nice-to-have to drop.</p></div></div>
+</div>
+<div class="arrow">▼</div>
+<div class="layer">
+  <h3>Bronze — landing, unmodified</h3>
+  
+  <div class="row">
+    <div class="card"><h4><code>LH_VeloTrack</code> Lakehouse</h4><p>Schema-enabled. The Eventstream's destination. Raw pings and scans land here with their duplicates and their disorder intact — Bronze is not allowed to be clean.</p></div></div>
+</div>
+<div class="arrow">▼ &nbsp;&nbsp; ▼</div>
+<div class="layer">
+  <h3>Silver &amp; Gold — declarative, not orchestrated</h3>
+  <p class="note">This is the architectural bet of the project. If Materialized Lake Views work here, the transformation layer is <em>declared</em> and Fabric maintains it; if they do not, the same shapes get hand-built in Spark and the pitch loses its sharpest edge.</p>
+  <div class="row">
+    <div class="card new"><h4>Materialized Lake Views — Silver</h4><p>Dedupe the duplicate scans, order the out-of-order pings, resolve every event to its shipment, vehicle, route and depot. <b>Gate PASSED 2026-08-20</b> — and DQ constraints work, validated against the view's output schema.</p></div>
+    <div class="card new"><h4>Materialized Lake Views — Gold</h4><p>Shipment status and route performance, ready for Direct Lake. Committed range for Silver + Gold together: <b>6-8 views</b>. <b>Gate PASSED.</b> Count them by <code>xCatalogTableType</code>, never by name.</p></div>
+    <div class="card new"><h4>Lineage as the deliverable</h4><p>An MLV layer shows its own dependency graph. That graph <em>is</em> part of the portfolio story — it is the visible difference from a pile of notebooks.</p></div></div>
+</div>
+<div class="arrow">▼</div>
+<div class="layer">
+  <h3>Scoring — late-delivery risk, graded honestly</h3>
+  <p class="note">P25's hard-won discipline carries over intact: cohort the population, run a control that could refute the number <em>before</em> the number is read, and never tune the model to the injected episodes.</p>
+  <div class="row">
+    <div class="card new"><h4>MLModel + MLExperiment</h4><p>One model, one experiment. Scores every <em>active</em> shipment; the scores land in Gold alongside the facts.</p></div>
+    <div class="card"><h4>Scoring notebook</h4><p>The second and last notebook. Together with the generator/replay notebook this exhausts the <code>≤ 2</code> cap.</p></div>
+    <div class="card"><h4>Grading discipline</h4><p>Precision and recall reported <b>by maturity cohort</b>, with one control run first. An ungraded score is not a deliverable.</p></div></div>
+</div>
+<div class="arrow">▼ &nbsp;&nbsp; ▼</div>
+<div class="layer">
+  <h3>Consumption — a model, a report, and something you can ask</h3>
+  
+  <div class="row">
+    <div class="card"><h4>Direct Lake semantic model</h4><p>Over Gold. ~<b>20 measures</b>, authored as TMDL and loaded over XMLA — <b>never portal-typed</b>. Every definition read back against a rendered value.</p></div>
+    <div class="card"><h4>Power BI report, 4 pages</h4><p>Live-connected, mockup-first (Skill 0) for all four pages, built to mockup fidelity on the first pass.</p></div>
+    <div class="card new"><h4>Ontology</h4><p>Bound to the semantic model — the layer that lets a question about "order X" resolve to rows. <b>Gate PASSED 2026-08-20</b>; brings a Lakehouse, a SQLEndpoint and a GraphModel with it.</p></div>
+    <div class="card killed"><h4>Data Agent</h4><p><code>UnsupportedCapacitySKU: FTL64 SKU Not Supported</code>. Recognised by the API and refused on this trial SKU — no channel change fixes it.</p></div>
+    <div class="card new"><h4>OperationsAgent</h4><p>The substitute, probed ✓. Answers the same five scripted ops questions; the exit criterion is unchanged, only the item type is.</p></div>
+    <div class="card new"><h4>GraphModel</h4><p>Was the Ontology's fallback. Turns out to be one of its <em>components</em> — auto-provisioned. Route visualisation is now in scope at zero cost.</p></div></div>
+</div>
+<div class="loop"><b>The mechanism that makes this a platform, not a project.</b> Every item above is authored as a <b>definition on disk</b>, committed to a Git-integrated workspace folder, and deployed by one command — <code>deploy_items.py</code> / <code>fab</code> / Fabric Core MCP — then <b>verified by query, never by screenshot</b>. The <code>VL_VeloTrack</code> Variable Library is deployed <em>first</em>, so no environment-specific value is ever typed into an item. This is the first project of the deployment-channel era, and part of its stated purpose is to <b>measure whether that loop compresses build time against P25's 8-session baseline</b>.</div>
+<div class="caveat"><b>The loop above is under measurement, and after four sessions the result is split cleanly in two.</b> <em>Working, and further than expected:</em> every item in this workspace was authored offline, deployed through Fabric Core MCP and <b>read back</b> — the Variable Library genuinely went first, and three loader redeployments in Session 3 verified <b>byte-exact on the first attempt</b> at payloads larger than Session 2 ones that had needed retries. Git integration is <b>connected</b> (<code>p26/dev</code>, folder <code>/fabric</code>, first sync <code>33a37ae</code>) with its serialisation round-trip verified line by line. <em>Not working, and now measured rather than suspected:</em> <code>az</code>, <code>fab</code> and <code>pwsh</code> are <b>ABSENT</b> from every shell this project can reach, and both the device VM and the cloud container return <b>403 at the proxy</b> for <code>login.microsoftonline.com</code>, <code>api.fabric.microsoft.com</code> and <code>github.com</code>. That is a different finding from Session 1's: the bridge is fine, <b>the capability is absent</b> — so "retry the device shell, then <code>az login</code>" should stop being carried forward. <b>Consequence, stated plainly: "the estate deploys from a Git-integrated folder in one command" is a claim this project cannot demonstrate, and the closure document will have to say so.</b> That is a failure of the pitch, not of the architecture, and it is written here in the session it was established rather than discovered at closure.</div>
+</section>
+
+<!-- COMPONENTS -->
+<section id="comp" hidden>
+<h2 class="sec">The ten non-negotiable components</h2>
+<p class="lead">From <code>OUTCOME_CONTRACT.md</code> §3. The build fails without these. Gate status is the <em>only</em> measured column in this table.</p>
+<div class="caveat"><b>Basis.</b> <code>✓ PROBED</code> rows were established by creating the item on the live tenant, reading it back, and deleting it — Session 0 in <code>ClaudeGate_P26_Probe</code>, Session 1 in <code>ClaudeGate_P26_S1</code>. <code>✓ proven</code> rows were never probed <em>for P26</em>; they are types P23/P24/P25 shipped, which is weaker evidence and is labelled differently on purpose. The <b>Built</b> column is now the honest one: <b>2 of 10</b>, and both were read back after deployment rather than assumed from a 200 response. <b>There is no <code>⏳</code> row left</b> — every gate has a result, and the one FAIL has its replacement named beside it.</div>
+<table>
+<thead><tr><th>#</th><th>Component</th><th>Gate status</th><th>Built</th><th>If the gate fails</th></tr></thead>
+<tbody>
+<tr class="hi"><td>1</td><td><b>Eventstream ×1</b> — GPS pings + scan events, multiplexed</td><td><span class="tag t-new">✓ PROBED 2026-08-20</span></td><td>no</td><td>n/a — probed. This is the P25 gap, closed first.</td></tr>
+<tr class="hi"><td>2</td><td><b>Lakehouse</b> <code>LH_VeloTrack</code> — Bronze landing, schema-enabled</td><td><span class="tag t-new">✓ BUILT 2026-08-20</span></td><td><b>yes</b></td><td>id <code>577387d4…</code>, <code>enableSchemas: true</code>, deployed through the channel with no portal clicks.</td></tr>
+<tr class="hi"><td>3</td><td><b>Materialized Lake Views</b> — Silver + Gold, declarative</td><td><span class="tag t-new">✓ PASSED 2026-08-20</span></td><td>no</td><td><b>Kill criterion disarmed.</b> Probe v2: unconstrained MLV created + listed + DDL stored + 2 rows read; constraints validate against the <em>output</em> schema. The declarative layer is real and the <b>≤ 2 notebook cap is safe</b>.</td></tr>
+<tr><td>4</td><td><b>ML scoring</b> — MLModel + MLExperiment + scoring notebook</td><td><span class="tag t-new">✓ PROBED 2026-08-20</span></td><td>no</td><td>n/a — MLModel created and read back.</td></tr>
+<tr><td>5</td><td><b>Direct Lake semantic model</b> over Gold, ~20 measures</td><td><span class="tag t-keep">✓ proven type</span></td><td>no</td><td>n/a</td></tr>
+<tr class="hi"><td>6</td><td><b>Ontology</b> bound to the semantic model</td><td><span class="tag t-new">✓ PROBED 2026-08-20</span></td><td>no</td><td>Not needed. <b>But the kill criterion was wrong</b> — GraphModel is a <em>component</em> of an Ontology, not an alternative to one.</td></tr>
+<tr class="dead"><td>7</td><td><b>Data Agent</b> answering ops questions</td><td><span class="tag t-stop">✗ FAIL — SKU</span></td><td>no</td><td><b>Executed 2026-08-20.</b> → <b>OperationsAgent</b>. Exit criterion (5 scripted questions, answered correctly) unchanged; only the item type moves.</td></tr>
+<tr><td>8</td><td><b>Power BI report, 4 pages</b>, live-connected</td><td><span class="tag t-keep">✓ proven type</span></td><td>no</td><td>n/a — mockup-first, Skill 0</td></tr>
+<tr class="hi"><td>9</td><td><b>Variable Library</b> <code>VL_VeloTrack</code> — FIRST item deployed</td><td><span class="tag t-new">✓ BUILT 2026-08-20</span></td><td><b>yes</b></td><td>15 variables · 2 value sets (<code>dev</code> inherits all, <code>smoke</code> overrides 4) · native types survived the round trip · definition read back part by part. <b>It genuinely went first.</b></td></tr>
+<tr class="hi"><td>10</td><td><b>Git integration</b> on the workspace from Phase 0</td><td><span class="tag t-new">✓ CONNECTED 2026-08-20</span></td><td><b>yes</b></td><td><code>BIVenture2025/velotrack-fabric-estate</code> (private) · <code>p26/dev</code> · <code>/fabric</code> · first sync <code>33a37ae</code>, 2/2 items Synced. <b>Serialisation verified type-safe</b> — 15/15 variables, 4/4 overrides, no stringified booleans or numbers in either direction. <b>Rule still broken:</b> 2 items were built before Git, and that stays on the record.</td></tr>
+</tbody></table>
+<h2 class="sec">Nice-to-have — the drop order, decided in advance</h2>
+<p class="lead">Written down now so that dropping one later is a plan being executed rather than a scope cut being rationalised.</p>
+<table>
+<thead><tr><th class="num">Drop order</th><th>Component</th><th>Why it is not non-negotiable</th></tr></thead>
+<tbody>
+<tr><td class="num">1st</td><td>2nd Eventstream (job/depot events)</td><td>One stream already proves the type and carries both event shapes.</td></tr>
+<tr><td class="num">2nd</td><td>Activator / Reflex rule on late-risk spikes</td><td>P25 already shipped four reflexes; this adds no new engine capability.</td></tr>
+<tr class="hi"><td class="num">3rd</td><td>GraphModel route visualisation</td><td><b>Promoted, and it cost nothing.</b> A GraphModel is auto-provisioned when the Ontology is created — so this stopped being a nice-to-have on 2026-08-20 and became a by-product. Still last to be <em>polished</em>, never last to exist.</td></tr>
+<tr><td class="num">4th</td><td>Warehouse snapshot for month-end</td><td>Orthogonal to the live-telemetry story.</td></tr>
+</tbody></table>
+<h2 class="sec">What this project buys the engine</h2>
+<p class="lead">The component list is part of the point: it closes the engine's four biggest gaps in one story — <b>Eventstream · Materialized Lake Views · ML scoring · Fabric IQ</b>. After Session 1, <b>all four are cleared to build</b> — including the Materialized Lake View layer, which is the one that took two probe attempts. The Fabric IQ leg survives in a reduced form: the ontology is real, the Data Agent is not available on this SKU, and an <code>OperationsAgent</code> carries the question-answering story instead. That is a smaller claim than the contract opened with, and it is being made smaller <em>on purpose and in writing</em> rather than discovered at closure.</p>
+</section>
+
+<!-- GATES -->
+<section id="gates" hidden>
+<h2 class="sec">The availability gate — why this exists</h2>
+<p class="lead">All three Type D projects to date lost a preview component. Only the loss that was gated <em>in Phase 0</em> cost zero build hours (guide §120, P23/P25). The rule that came out of that: <b>no component enters the contract ungated, and the kill criterion is written before the probe is run</b> — not after it fails.</p>
+<div class="caveat"><b>Basis of this tab.</b> Region <b>Malaysia West</b>, capacity <code>14e682a7-70e3-4636-a78c-76aaa2e11be1</code>, <b>trial FTL64</b>, <b>state Active confirmed by <code>list_capacities</code></b> 2026-08-20 08:46 UTC. Every PASS row is a live-tenant result: item created, read back, deleted. The FAIL row carries its exact error string and its control. <b>The STILL OPEN row is the one to read carefully:</b> a probe ran and printed FAIL, and that verdict has been <b>withdrawn as a defect in the probe</b> — so per Appendix C 18 the gate is <em>not</em> recorded as unavailable, because the command that would establish that has still not been run — <b>and it was run in Session 1: probe v2 PASSED, so this tab now reads 7 of 7.</b> <b>Trial expiry was read again on 2026-08-21: 19 days left → 2026-09-09</b>, exactly one fewer than the 20 days read on 2026-08-20, so two independent readings now agree on the same date. It remains banner-only — the capacity API returns <code>Active</code> and <b>no expiry field</b>, confirmed by reading the response rather than by recalling the claim.</div>
+<h2 class="sec">The scoreboard — all 7 gates resolved</h2>
+<table>
+<thead><tr><th>Component type</th><th>Result</th><th>How it was established</th><th>Session</th></tr></thead>
+<tbody>
+<tr class="hi"><td><code>Eventstream</code></td><td><span class="tag t-new">PASS</span></td><td>Created + read back + deleted</td><td>0</td></tr>
+<tr class="hi"><td><code>OperationsAgent</code></td><td><span class="tag t-new">PASS</span></td><td>Created + read back + deleted</td><td>0</td></tr>
+<tr class="hi"><td><code>GraphModel</code></td><td><span class="tag t-new">PASS</span></td><td>Created + read back + deleted — <b>and re-confirmed in S1 as a by-product of creating an Ontology</b></td><td>0, 1</td></tr>
+<tr class="hi"><td><code>MLModel</code></td><td><span class="tag t-new">PASS</span></td><td>Created + read back + deleted</td><td>0</td></tr>
+<tr class="hi"><td><code>Ontology</code></td><td><span class="tag t-new">PASS</span></td><td><code>create_item</code> → LRO <code>911571cc…</code> Succeeded in 43 s; listed; <code>get_item_definition</code> returned a <code>.platform</code> decoding to <code>type: Ontology</code></td><td><b>1</b></td></tr>
+<tr class="dead"><td><code>DataAgent</code></td><td><span class="tag t-stop">FAIL</span></td><td><code>UnsupportedCapacitySKU — "FTL64 SKU Not Supported"</code>, <code>isRetriable: false</code></td><td><b>1</b></td></tr>
+<tr class="hi"><td><code>MaterializedLakeView</code></td><td><span class="tag t-new">PASS</span></td><td><b>Probe v2:</b> unconstrained MLV created, listed, DDL stored, <b>2 rows read back</b>. Constraints work and validate against the <em>output</em> schema. <b>v2's negative control reproduced v1's <code>MLV_CONSTRAINT_SCHEMA_VIOLATION</code> on demand</b>, so the withdrawn verdict is explained, not just replaced</td><td><b>1</b></td></tr>
+</tbody></table>
+<h2 class="sec">The control that changed the Data Agent verdict</h2>
+<p class="lead">Two different errors are two different facts, and it took a second call to tell them apart.</p>
+<table>
+<thead><tr><th>Probe</th><th>Error returned</th><th>What it means</th></tr></thead>
+<tbody>
+<tr class="dead"><td><code>type: "DataAgent"</code></td><td><code>UnsupportedCapacitySKU</code></td><td>The API <b>recognises the type</b> and refuses it on this trial SKU. <b>A tenant fact — no change of channel fixes it.</b></td></tr>
+<tr><td><code>type: "AISkill"</code> <span style="color:var(--ink3)">(control)</span></td><td><code>InvalidItemType</code></td><td>The legacy name does not exist in this API version. <b>Different error, different cause.</b></td></tr>
+</tbody></table>
+<p class="lead"><b>Without the control</b>, the honest reading of a single failure would have been "the channel cannot express this type — retry with fabric-cicd when the device returns", and the gate would have been re-discovered a session later at full cost. One extra call bought a closed gate instead of a deferred one.</p>
+<h2 class="sec">The gate that took two attempts — and the probe that nearly killed it by mistake</h2>
+<table>
+<thead><tr><th>Gate</th><th>What happened</th><th>Kill criterion — never executed, now disarmed</th></tr></thead>
+<tbody>
+<tr class="hi"><td><b>Materialized Lake Views</b> — <b>PASSED on v2</b></td><td>Probe v1 ran and printed <code>FAIL … Kill criterion fires</code>. <b>Withdrawn.</b> v1's statement put <code>CHECK (price > 0)</code> on a view whose output schema is <code>(category, n, total)</code> — no <code>price</code> column exists in it. Fabric rejected it correctly. <b>Three signals from that same run point the other way:</b> the error code <code>MLV_CONSTRAINT_SCHEMA_VIOLATION</code> is an MLV-specific semantic validation; <code>SHOW MATERIALIZED LAKE VIEWS</code> executed clean; and the control passed with 4 rows written and read back.</td><td><b>Disarmed.</b> v2 ran: <code>B1</code> unconstrained MLV created, listed, DDL stored, 2 rows read; <code>C1</code> constraint on an <em>output</em> column worked; <code>C2</code> reproduced v1's error exactly. <b>§1's "no hand-orchestrated Spark ETL" survives, and the ≤ 2 notebook cap is safe.</b> 14 statements, 4 rows written, 7 read.</td></tr>
+</tbody></table>
+<div class="panel"><h4>Two facts from the stored DDL that Phase 3 must respect</h4><p>Fabric rewrites the identifier it stores: the statement submitted <code>ClaudeGate_P26_S1.LH_P26_GateProbe.silver.probe_mlv_plain</code> and the catalogue returned <code>default.ClaudeGate_P26_S1.LH_P26_GateProbe.silver.probe_mlv_plain</code>. <b>Any check that greps or diffs stored DDL must expect the <code>default.</code> prefix</b> rather than the text it sent.</p><p>And an MLV <em>is</em> a Delta table, tagged <code>TBLPROPERTIES ('xCatalogTableType' = 'MATERIALIZED_LAKE_VIEW')</code>. That tag is the mechanical test for whether an object is a materialized lake view — <b>count the 6–8 committed views by it, never by naming convention.</b></p><p class="basis">Read from the probe's own <code>SHOW CREATE MATERIALIZED LAKE VIEW</code> output, 2026-08-20. Neither fact was known before the probe ran.</p></div>
+<div class="warnbox"><b>The real finding of gate 3 is about the instrument, not the tenant.</b> v1 carried a control for <em>"is Spark broken?"</em> and none for <em>"is my own SQL wrong?"</em> — so a defect in the probe rendered as a defect in the platform, and the verdict line instructed the project to kill a mandatory component. That is <b>Appendix C 24 reproduced by the tool built to honour it</b>. Note what did <em>not</em> save it: v1 reported its scan volume faithfully — 10 statements, 4 rows written, 1 read — and was still wrong. <b>Scan volume proves a check ran, not that it asked the right question.</b><br><br><b>The rule this becomes:</b> before a probe may report <em>"the capability is absent"</em>, it must first attempt the <b>simplest possible form</b> of that capability. v1 tested MLV <em>plus</em> constraints <em>plus</em> correct column references and reported the compound result as a verdict on MLV alone. v2 tests an <b>unconstrained</b> MLV to decide availability, reports constraint support separately, and includes a <b>negative control that reproduces v1's exact error on purpose</b> — a probe that cannot reproduce its predecessor's failure has not explained it.</div>
+<h2 class="sec">The channel reach ladder — and where it broke today</h2>
+<p class="lead">Cheapest viable route first. Browser automation is the last resort and is <b>approval-gated</b>: it is a correctness-and-safety rule, not a cost rule.</p>
+<table>
+<thead><tr><th class="num">Rung</th><th>Channel</th><th>Status 2026-08-20</th><th>Established by</th></tr></thead>
+<tbody>
+<tr class="hi"><td class="num">1</td><td>Author definitions offline → <b>Fabric Core MCP</b></td><td><span class="tag t-new">LIVE — carried the whole session</span></td><td>2 estate items + 6 scratch items created, read back, zero portal clicks</td></tr>
+<tr><td class="num">1</td><td>Author definitions offline → <code>deploy_items.py</code> (fabric-cicd)</td><td><span class="tag t-stop">UNREACHABLE</span></td><td><code>device_bash</code> → <em>"Workspace unavailable… failed to start"</em>, twice</td></tr>
+<tr><td class="num">1</td><td>Author definitions offline → <code>fab</code> CLI 1.7.0</td><td><span class="tag t-stop">UNREACHABLE</span></td><td>Same outage. The CLI itself probed PASS on 2026-08-20</td></tr>
+<tr><td class="num">2</td><td>Generate a file offline, user imports</td><td><span class="tag t-keep">available</span></td><td>—</td></tr>
+<tr><td class="num">3</td><td>SQL / DAX / KQL query against an endpoint</td><td><span class="tag t-stop">NO EXECUTION PATH</span></td><td><code>ToolSearch</code> for job-run/execute tools returned CRUD only — this is why gate 3 is still open</td></tr>
+<tr class="hi"><td class="num">4</td><td>Step-by-step guide for the user</td><td><span class="tag t-new">USED — 4, ALL CLOSED</span></td><td><code>SESSION_01_USER_ACTIONS.md</code> + <code>GIT_SETUP.md</code>. <b>Every one came back inside the session:</b> banner (20 days) · MLV probe v1 then v2 (PASS) · Git connected and serialisation verified. <b>Rung 4 did the work rung 1 could not reach — with no clicking by the engine</b></td></tr>
+<tr><td class="num">5</td><td>Browser automation</td><td><span class="tag t-stop">approval-gated</span></td><td>Requires explicit user approval for the specific piece of UI work</td></tr>
+</tbody></table>
+<div class="stopbox"><b>Killed 2026-08-20, Session 1: the Fabric Data Agent.</b> Refused on capacity SKU (<code>UnsupportedCapacitySKU — FTL64 SKU Not Supported</code>), control-tested, <code>isRetriable: false</code>. <b>Replaced by <code>OperationsAgent</code></b>, probed PASS in Session 0. The exit criterion does not move: five scripted ops questions, answered correctly, screenshots captured — only the item type carrying them changes. <b>Cost of this loss: zero build hours.</b> P23 lost its preview component mid-build and paid for it; P25 lost one in Phase 0 and paid nothing. This is the fourth Type D project and the second free loss. <b>The component stays on the Components tab with a <span style="color:var(--stop)">KILLED</span> badge rather than being deleted</b> — the history is the point.</div>
+<div class="warnbox"><b>Also killed, but quietly, and worth naming: a kill criterion.</b> The contract's fallback for a failed Ontology was "GraphModel + a documented gap". Creating the Ontology revealed that a GraphModel is <b>auto-provisioned as one of its components</b> — along with a Lakehouse and a SQLEndpoint. The fallback and the thing it was meant to replace are the same object, so that criterion never had the independence it was written to have. It cost nothing here because the gate passed. <b>Recorded because the next contract should test that a fallback is genuinely independent of what it replaces</b>, not merely different in name.</div>
+</section>
+
+<!-- THE NUMBERS -->
+<section id="num" hidden>
+<div class="caveat"><b>Two different kinds of number share this tab, and conflating them is exactly the failure this project keeps writing rules about.</b> The <em>committed counts</em> — report pages, measures, views, notebooks — are design targets from <code>OUTCOME_CONTRACT.md</code> §3, written 2026-08-20. None of those artefacts exists yet. The <em>data-scale</em> numbers are no longer targets: they have been generated and counted. Measured 2026-08-21 at <code>dev</code> scale in the cloud sandbox — <b>25,000</b> shipments, <b>3,754,666</b> GPS pings (3,438,350 backfill / 316,316 live), <b>103,009</b> scan events, <b>42</b> <code>_truth_episodes</code> ROWS for <b>12</b> episodes, <code>late_rate</code> <b>0.0960</b>, <b>72.50%</b> of late shipments attributed to an injected episode — and the same generator reproduced its <code>smoke</code>-scale figures <em>to the row</em> on Fabric's own Spark. <b>The dev-scale run on Fabric is Session 4's first act; until it lands, these are sandbox numbers.</b> The trial-expiry figure is a human reading of a portal banner: <b>19 days left, 2026-08-21</b>, one fewer than Session 1's reading the day before, so for the first time two readings corroborate each other. <code>list_capacities</code> still returns <code>Active</code> and <b>no expiry field at all</b>.</div>
+<h2 class="sec">Committed counts — drift is measured against these</h2>
+<div class="kpis"><div class="kpi accent"><div class="v">4</div><div class="l">report pages</div></div><div class="kpi accent"><div class="v">20</div><div class="l">measures</div></div><div class="kpi"><div class="v">6–8</div><div class="l">materialized lake views</div></div><div class="kpi accent"><div class="v">≤ 2</div><div class="l">notebooks — the anti-drift cap</div></div><div class="kpi"><div class="v">1</div><div class="l">eventstream</div></div><div class="kpi"><div class="v">1</div><div class="l">ML model</div></div><div class="kpi"><div class="v">1</div><div class="l">ontology</div></div><div class="kpi"><div class="v">1</div><div class="l">agent</div></div></div>
+<p class="lead">The <b>≤ 2 notebooks</b> cap is inherited from P25 and is the single most load-bearing number here: it is what forces the transformation layer to be declarative. If the MLV gate fails, this cap and the MLV count trade directly against each other — <em>and the kill criterion already says which way</em>.</p>
+<h2 class="sec">Data scale — the generator's specification</h2>
+<table>
+<thead><tr><th>Entity</th><th class="num">Target</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>Vehicles</td><td class="num">~120</td><td>Emitting GPS pings across the window</td></tr>
+<tr><td>Depots</td><td class="num">~8</td><td>Backlog days injected at depot level</td></tr>
+<tr><td>Routes</td><td class="num">~15</td><td>Congestion windows injected at route level</td></tr>
+<tr><td>Shipments</td><td class="num">~25,000</td><td>Over a 30-day window</td></tr>
+<tr><td>Window</td><td class="num">30 days</td><td>Backfill for history + live replay into the Eventstream</td></tr>
+<tr class="hi"><td>Dirty-data layer</td><td class="num">deliberate</td><td>Duplicate scan events + out-of-order GPS pings — the MLV dedupe/ordering logic has to be real work</td></tr>
+<tr class="hi"><td>Injected truth</td><td class="num">known causes</td><td>Late-delivery episodes from route congestion and depot backlog. <b>Never tuned against.</b></td></tr>
+<tr><td>Seed</td><td class="num">fixed</td><td>Versioned in the repo; must survive a rebuild from empty</td></tr>
+</tbody></table>
+<h2 class="sec">Hard constraints</h2>
+<table>
+<thead><tr><th>Constraint</th><th>Value</th><th>Consequence</th></tr></thead>
+<tbody>
+<tr class="hi"><td><b>Trial capacity</b></td><td><b>19 days left</b>, banner read 2026-08-21 → expiry <b>2026-09-09</b>. Session 1 read 20 days on 2026-08-20; the two agree, so the date is corroborated rather than merely repeated. <code>list_capacities</code> returns <code>Active</code> and <b>no expiry field</b></td><td>Export checkpoints early: <b>E1</b> end S3 · <b>E2</b> end S5 · <b>E3</b> end S6, and E3 before <b>2026-09-07</b> — the same 2-day buffer, pulled forward a day. Re-read the banner every session: not doing so now costs a measured day</td></tr>
+<tr><td>Capacity</td><td><code>14e682a7-70e3-4636-a78c-76aaa2e11be1</code> · FTL64 · Malaysia West</td><td>All P26 items on this capacity</td></tr>
+<tr><td>Region / SKU gates</td><td>Malaysia West + trial</td><td>No component enters the contract ungated</td></tr>
+<tr class="hi"><td>Execution route</td><td>Deploy-channel first; browser automation approval-gated</td><td><b>Measured 2026-08-21:</b> only Fabric Core MCP is reachable. <code>az</code>, <code>fab</code> and <code>pwsh</code> are <b>ABSENT</b> and the device shell has <b>no network egress</b> — not blocked pending a retry</td></tr>
+<tr><td>Sessions</td><td>Compact: 6 planned, <b>7 is the hard stop</b></td><td>P24's 16-versus-11 overrun is the cautionary baseline</td></tr>
+</tbody></table>
+</section>
+
+<!-- PHASES -->
+<section id="ph" hidden>
+<div class="caveat"><b>Basis: Sessions 0–3 are a record; Sessions 4–7 are a plan.</b> Every <em>Ends when</em> line for an unstarted phase is a commitment written on 2026-08-20 and re-dated 2026-08-21. <b>The schedule has slipped exactly one session</b> and the table below shows it rather than absorbing it: Phase 2 took two sessions, not one, so Phase 6 now lands on <b>Session 7 — the hard stop itself, with no session of slack left</b>. That is the number to watch, and it is why Phase 3 opening in Session 4 matters more than it looks.</div>
+<div class="phases">
+<div class="ph done">
+  <div class="hd"><h4>Phase 0a — contract + gates</h4><span class="sess">Session 0 <span class="cap">CAPACITY</span></span></div>
+  <p class="status"><span class="chk">✓</span>Contract written and committed · Fabric Core MCP live-fired · <b>4 of 7 component gates probed</b> on the real tenant</p>
+  <p>Scenario, purpose, trial window and scale all answered by the user rather than inferred. Left one debt behind: the architecture page — this page — which Skill 8 says ships <em>with</em> the contract.</p>
+  <div class="gate"><b>Gate:</b> Passed. The debt was paid at the top of Session 1.</div>
+</div>
+
+<div class="ph done">
+  <div class="hd"><h4>Phase 0b + 1 — close gates, scaffold</h4><span class="sess">Session 1 <span class="cap">CAPACITY</span></span></div>
+  <p class="status"><span class="chk">✓</span><b>All 7 gates resolved</b> — Ontology PASS · Data Agent KILLED on SKU with its criterion executed the same session · <b>MLV PASS on probe v2</b> · <code>VeloTrack-Dev</code> + <code>VL_VeloTrack</code> + <code>LH_VeloTrack</code> live · Git connected · generator specified</p>
+  <p>Probe v1 had printed FAIL for the MLV gate and <b>that verdict was withdrawn: the defect was in the probe, not the tenant</b>, and v2's negative control reproduced v1's exact error on demand. <b>Deviation that stands:</b> two items were built before Git went on, reversing the contract's own order.</p>
+  <div class="gate"><b>Gate:</b> Seven of seven gates have a result, and no component was lost.</div>
+</div>
+
+<div class="ph done">
+  <div class="hd"><h4>Phase 2 — source + stream</h4><span class="sess">Sessions 2 and 3 <span class="cap">CAPACITY</span></span></div>
+  <p class="status"><span class="chk">✓</span>Generator emitting · Bronze written and <b>reconciled by query</b> · attribution <b>9.7% → 72.5%</b>, <code>late_rate</code> <b>0.0960</b> · all 21 figures reproduced on the tenant across two pandas versions</p>
+  <p><b>This phase cost two sessions, not one</b>, and the second was diagnostic rather than mechanical: §3's permitted lever turned out to be inert, and 65% of the estate turned out to be structurally incapable of being late. Both were found by measuring, and both are recorded in <code>GENERATOR_SPEC.md</code> §5d rather than tuned around.</p>
+  <div class="gate"><b>Gate:</b> Met. Bronze counts match <code>_manifest</code> by query — on the smoke estate; the dev-scale run is Session 4's first act.</div>
+</div>
+
+<div class="ph now">
+  <div class="hd"><h4>Phase 3 — the MLV layer</h4><span class="sess">Session 4 <span class="cap">CAPACITY</span></span></div>
+  <p class="status"><span class="chk">▸</span>Silver + Gold views built · DQ checks persisted · <b>→ E1 export</b></p>
+  <p>Dedupe and ordering logic evidenced against the dirty-data layer — a view that passes on clean data has not been tested. <b>One schema trap, written down before it is hit:</b> <code>_truth_episodes</code> now holds <b>more rows than episodes</b> (42 rows for 12 episodes at dev, one row per affected entity in a corridor), so every consumer must count <code>DISTINCT episode_id</code>. A view that counts rows reports 42 episodes and every number derived from it is wrong, silently and plausibly.</p>
+  <div class="gate"><b>Gate:</b> 6–8 views, lineage visible, dedupe/order evidenced. E1 export closed.</div>
+</div>
+
+<div class="ph">
+  <div class="hd"><h4>Phase 4 — ML + model</h4><span class="sess">Session 5 <span class="cap">CAPACITY</span></span></div>
+  <p class="status"><span class="chk">▸</span>Scoring in Gold, graded by cohort · semantic model + 20 measures</p>
+  <p>One control that <em>could have refuted</em> the number, run <b>before</b> the number is read. Measures loaded over XMLA, every definition read back against a rendered value. <b>The injected truth stays grading-only</b> — no MLV and no feature may expose <code>congestion_hit</code>, <code>backlog_hit</code> or <code>episode_id</code> to anything the model reads.</p>
+  <div class="gate"><b>Gate:</b> Both validators 0 errors. Precision/recall reported by maturity cohort.</div>
+</div>
+
+<div class="ph">
+  <div class="hd"><h4>Phase 5 — IQ + report</h4><span class="sess">Session 6 <span class="cap">CAPACITY</span></span></div>
+  <p class="status"><span class="chk">▸</span>Ontology + OperationsAgent answering 5 scripted questions · 4 report pages · <b>→ E2 export</b></p>
+  <p>Report pages at mockup fidelity <em>on the first pass</em> — titles with takeaways, no-gridline styling, pill nav, disclaimer footer, all from the component library.</p>
+  <div class="gate"><b>Gate:</b> 5 scripted questions answered correctly with screenshots. E2 export closed.</div>
+</div>
+
+<div class="ph">
+  <div class="hd"><h4>Phase 6 — closure + publishing</h4><span class="sess">Session 7 — the hard stop <span class="cap free">NO CAPACITY</span></span></div>
+  <p class="status"><span class="chk">▸</span>Skill 10 (C1–C8), then Skill 9 (repo, guide, deck, card) · <b>→ E3 export</b></p>
+  <p>E3 before <b>2026-09-07</b>, against a banner-read expiry of <b>2026-09-09</b>. This phase needs no capacity, which is exactly why it is last — P25 learned that the hard way. <b>There is no longer a spare session behind it.</b></p>
+  <div class="gate"><b>Gate:</b> Closure complete, lessons dual-written, cost ledger row with its basis stated. <b>Session 7 is the hard stop and is now the plan, not the margin.</b></div>
+</div>
+</div>
+</section>
+
+<!-- VS P23–P25 -->
+<section id="vs" hidden>
+<h2 class="sec">The number this project is judged on</h2>
+<p class="lead">P26 is the first project of the deployment-channel era. Its stated purpose is not only to build the estate but to <b>measure whether the deploy-channel loop compresses build time</b>. That makes the sessions row and the browser-share row the headline, not a footnote.</p>
+<div class="caveat"><b>Basis.</b> The P23, P24 and P25 columns are <em>measured</em>, taken from those projects' own closure documents (<code>project23-cost-analysis.md</code>, P24's <code>B9_Retrospective.md</code>, P25's closure set). The P26 column is a <b>target</b> — nothing has been measured, because nothing has been built. When this page is regenerated at each session close, the P26 column gains actuals and this caveat gets narrower.</div>
+<table>
+<thead><tr><th>Metric</th><th class="num">P23 actual</th><th class="num">P24 actual</th><th class="num">P25 actual</th><th class="num">P26 target</th></tr></thead>
+<tbody>
+<tr class="hi"><td>Sessions</td><td class="num">1</td><td class="num">16 <span style="color:var(--ink3)">(11 planned)</span></td><td class="num">8</td><td class="num"><b>≤ 6</b> <span style="color:var(--ink3)">(2 run)</span></td></tr>
+<tr class="hi"><td>Browser share of calls</td><td class="num">70%</td><td class="num">≤ 15%</td><td class="num">19%</td><td class="num"><b>≤ 5%</b> <span style="color:var(--new)">— 0% through Session 1</span></td></tr>
+<tr><td>Validator errors, first pass</td><td class="num">not measured</td><td class="num">7 → 43 → 0</td><td class="num">26</td><td class="num"><b>≤ 10</b></td></tr>
+<tr class="hi"><td>Components complete</td><td class="num">6.5 / 7</td><td class="num">10 / 10</td><td class="num"><b>10 / 11</b></td><td class="num"><b>10 / 10</b>, or every degradation gated and recorded in the session it happened</td></tr>
+<tr><td>Report pages, planned vs delivered</td><td class="num">5 / 7</td><td class="num">8 / 8</td><td class="num">5 / 4</td><td class="num">4 / 4</td></tr>
+<tr><td>Preview components lost</td><td class="num">1, <b>mid-build</b></td><td class="num">1, de-scoped at intake</td><td class="num">1, <b>gated in Phase 0</b></td><td class="num">0 lost, or <b>gated before build</b></td></tr>
+<tr><td>Component types new to the engine</td><td class="num">—</td><td class="num">3</td><td class="num">8</td><td class="num"><b>4</b> — and they are the four biggest remaining gaps</td></tr>
+</tbody></table>
+<h2 class="sec">What each predecessor cost, and what it taught</h2>
+<table>
+<thead><tr><th>Project</th><th>The lesson P26 inherits</th></tr></thead>
+<tbody>
+<tr><td><b>P23</b> — Nordhaus O2C</td><td>A preview component died <em>mid-build</em>. This is where the Phase-0 availability gate comes from, and it is why P26 spent Session 0 probing instead of building.</td></tr>
+<tr><td><b>P24</b> — GlobalEnergy FP&amp;A</td><td>16 sessions against 11 planned. The compact 6-session plan and the <b>7 is the hard stop</b> line exist because of this overrun.</td></tr>
+<tr class="hi"><td><b>P25</b> — Meridian Pay RTI</td><td>Two mandatory Eventstreams were never built and the project closed 10 of 11 — <b>P26 builds the Eventstream first</b>. And three engine tools reported passes they had not earned, which is why every check here states how much it read.</td></tr>
+</tbody></table>
+<div class="loop"><b>The bet, and three sessions of data on it.</b> P25 spent 8 sessions and 19% of its calls in a browser. Through Sessions 1, 2 and 3, P26's browser share is <b>0.0%</b> — an entire scaffold, seven gate probes, a generator, an Eventstream and three verified notebook redeployments, with no portal clicking at all. Session 3 alone was 0 of 127 tool calls. <b>But that is one channel doing the work of three</b>, and the honest reading has changed rather than improved: <code>fab</code>, <code>deploy_items.py</code> and <code>az login</code> have not merely gone unfired — they are <b>absent, with no network path to the endpoints they would need</b>. Git got connected by a human in a browser, in about four minutes, because no channel reachable from a session could do it. <b>The honest read at Session 4: Fabric Core MCP reaches further than anyone expected — far enough to build and verify an estate — and the one-command deploy that is this project's actual pitch has never been executed and may not be executable from here.</b> That is the finding, and it gets published as one.</div>
+</section>
+
+<footer>Project 26 · Power BI Automation Engine · Type D platform build · Skill 8. Built by <code>00_Plan/build_architecture_html.py</code> from <code>_ENGINE/templates/arch_page.py</code> — not hand-written. Source documents: <code>OUTCOME_CONTRACT.md</code> (<b>Rev 2</b>, 2026-08-20) · <code>HANDOVER.md</code> (end of Session 3, amended 2026-08-21) · <code>01_Source/GENERATOR_SPEC.md</code> §5d, §11b, §12a–§12d · <code>00_Plan/Gate_Check_Results.md</code> · <code>00_Plan/GIT_SETUP.md</code>.<br><b>What on this page is measured, and when.</b> Rather more than at Session 1, and the difference is the point of the last two sessions.<br><b>Measured on the tenant:</b> the seven gate probes of 2026-08-20 (items created, read back and deleted on the live tenant, including a negative control that reproduced a false failure on demand); the capacity id and its Malaysia West / trial-FTL64 placement; the item inventory — <b>11 items, counted unfiltered on 2026-08-21</b>; three loader redeployments verified by <b>sha256 of sent-versus-read-back</b> plus a file-by-file diff against repo source; and the <code>smoke</code> generator run of 2026-08-21, which reproduced <b>all 21 <code>run_report</code> figures to the row</b> across pandas 2.1.4 on Fabric and 3.0.2 in the sandbox.<br><b>Measured off the tenant, in a sandbox:</b> the dev-scale generator figures (25,000 shipments, 3,754,666 pings, 103,009 scans, 42 <code>_truth_episodes</code> rows, <code>late_rate</code> 0.0960, 72.50% attributed) and the 54-configuration calibration sweep behind them, with a negative control that reproduced Session 2's numbers exactly before any lever was moved. <b>These have not yet been run at dev scale on Fabric.</b><br><b>Still design targets, never generated:</b> every count of a view, a measure, a report page, an ontology or an agent.<br><b>What is still not decided.</b> Whether Ontology <em>content</em> can be authored offline or only generated in-portal — the probe proved an <em>empty</em> ontology can be created, nothing more. Whether an Eventstream custom endpoint on a trial FTL64 can absorb this replay: <code>ES_VeloTrack</code> has <b>still never carried a live event</b>, and until it does, “the estate is live” is a claim about a topology, not about traffic. And whether the deploy loop this project is selling works beyond Fabric Core MCP: <code>az</code>, <code>fab</code> and <code>deploy_items.py</code> are <b>absent from every reachable shell</b>, so <b>“deploys in one command” remains unproven and the closure will have to say so</b>.</footer>
+
+</div>
+<div class="tt" id="tt"></div>
+<script>
+  const tabs=[...document.querySelectorAll('nav button')];
+  tabs.forEach(b=>b.addEventListener('click',()=>{
+    tabs.forEach(x=>x.setAttribute('aria-selected', x===b));
+    document.querySelectorAll('section').forEach(s=>s.hidden = s.id!==b.dataset.t);
+    window.scrollTo({top:0,behavior:'smooth'});
+  }));
+</script>
+</body>
+</html>

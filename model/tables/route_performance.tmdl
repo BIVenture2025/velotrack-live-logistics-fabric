@@ -1,0 +1,101 @@
+table route_performance
+
+	measure 'Total Routes' = DISTINCTCOUNT ( route_performance[route_id] )
+		formatString: #,0
+		displayFolder: 02 Routes
+
+	measure 'Avg Route Late Rate' = AVERAGE ( route_performance[late_rate] )
+		formatString: 0.0%
+		displayFolder: 02 Routes
+
+	measure 'Avg Delivery Delta (min)' = AVERAGE ( route_performance[avg_delivery_delta_min] )
+		formatString: #,0.0
+		displayFolder: 02 Routes
+
+	measure 'Avg P90 Delivery Delta (min)' = AVERAGE ( route_performance[p90_delivery_delta_min] )
+		formatString: #,0.0
+		displayFolder: 02 Routes
+
+	column route_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: route_id
+
+	column origin_depot
+		dataType: string
+		summarizeBy: none
+		sourceColumn: origin_depot
+
+	column destination_depot
+		dataType: string
+		summarizeBy: none
+		sourceColumn: destination_depot
+
+	column road_class
+		dataType: string
+		summarizeBy: none
+		sourceColumn: road_class
+
+	column distance_km
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: distance_km
+
+	column planned_duration_min
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: planned_duration_min
+
+	column n_shipments
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_shipments
+
+	column n_late
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_late
+
+	column late_rate
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: late_rate
+
+	column avg_delivery_delta_min
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: avg_delivery_delta_min
+
+	column p90_delivery_delta_min
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: p90_delivery_delta_min
+
+	column avg_promised_transit_h
+		dataType: double
+		summarizeBy: sum
+		sourceColumn: avg_promised_transit_h
+
+	column n_vehicles
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_vehicles
+
+	column n_trips
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: n_trips
+
+	column delivery_date
+		dataType: dateTime
+		formatString: Short Date
+		summarizeBy: none
+		sourceColumn: delivery_date
+
+	partition route_performance = entity
+		mode: directLake
+		source
+			entityName: route_performance
+			schemaName: gold
+			expressionSource: 'DirectLake - LH_VeloTrack'
+
